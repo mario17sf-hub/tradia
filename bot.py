@@ -550,15 +550,22 @@ def main():
             np_, nt = noticias(iu["n"])
             completo = True
         resultados.append(armar(t, iu, i, p, fp, fm, np_, nt, completo))
-    resultados.sort(key=lambda r: -r["compra"])
+        previo = gh_leer("resultados.json") or {}
+    mapa = {r["ticker"]: r for r in previo.get("resultados", [])}
+    for r in resultados:
+        mapa[r["ticker"]] = r
+    mapa = {t: r for t, r in mapa.items() if t in universo}
+    resultados_fusion = sorted(mapa.values(), key=lambda r: -r["compra"])
     ok_resultados = gh_escribir("resultados.json", {
         "actualizado": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "total_analizados": len(resultados), "universo_total": len(tickers),
-        "resultados": resultados})
+        "total_analizados": len(resultados_fusion), "universo_total": len(todos),
+        "resultados": resultados_fusion})
+    gh_escribir("cursor.json", {"pos": nueva_pos, "chunk": CHUNK_POR_EJECUCION,
+                                "actualizado": datetime.now(timezone.utc).isoformat()})
     if not ok_resultados:
         telegram("⚠️ Tradia: no se pudo guardar resultados.json en esta ejecución. La app puede estar mostrando datos antiguos.")
     estado = gh_leer("estado.json") or {}
-    nuevos, actuales, ya_arrancado = decidir_avisos(resultados, cartera, estado)
+        nuevos, actuales, ya_arrancado = decidir_avisos(resultados_fusion, cartera, estado)
     if not ya_arrancado:
         telegram("🚀 Tradia ha arrancado con el universo completo de activos.\n"
                  f"Se han detectado {len(actuales)} señales activas en este primer análisis "
