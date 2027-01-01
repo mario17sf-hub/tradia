@@ -189,7 +189,7 @@ function vistaOps(){
   var ah=act.map(function(o){
     var r=buscar(o.ticker),pa=r?r.precio:o.precioCompra,res=(pa-o.precioCompra)*o.acciones;
     lat+=res;inv+=o.precioCompra*o.acciones;
-    var thr=o.plazo==='corto'?50:70,alerta=r&&r.venta>=thr;
+        var thr=55,alerta=r&&r.venta>=thr;
     var w=alerta?'<div class="warn">⚠️ Tradia recomienda vender: '+esc((r.señales_venta||[]).slice(0,3).join(', '))+' (índice de venta '+pct(r.venta)+')</div>':'';
     return '<div class="card"><div class="row"><div><div class="nm">'+esc(o.nombre)+'</div><div class="sub">'+(o.plazo==='corto'?'⚡ Corto plazo':'📅 Largo plazo')+' · '+esc(o.fecha)+'</div></div><div class="rt"><div class="pr">'+eur(pa*o.acciones)+'</div><div class="conf '+(res>=0?'up':'dn')+'">'+(res>=0?'+':'')+eur(res)+'</div></div></div><div class="sub" style="margin-top:8px">'+o.acciones.toFixed(4)+' acciones · compra a '+eur(o.precioCompra)+' · ahora '+eur(pa)+'</div>'+w+'<button class="btn r sm" data-act="vender" data-id="'+o.id+'">Vender</button></div>';
   }).join('')||'<div class="empty">No tienes operaciones activas.</div>';
