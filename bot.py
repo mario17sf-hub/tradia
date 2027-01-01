@@ -492,15 +492,35 @@ def avisar_si_retraso(umbral_min=50):
     elif minutos <= umbral_min and estado.get("aviso_retraso_enviado"):
         estado["aviso_retraso_enviado"] = False
         gh_escribir("estado.json", estado)
+CHUNK_POR_EJECUCION = 7000  # cuántos activos se intentan refrescar cada vez (ajustado al tiempo real que tarda cada descarga)
+
+def siguiente_lote(todos, cartera, chunk=CHUNK_POR_EJECUCION):
+    """Reparte el universo completo en trozos: cada ejecución avanza por una
+    parte distinta (con un cursor guardado en cursor.json), así en varias
+    ejecuciones seguidas se termina pasando por todos los activos, en vez de
+    repetir siempre los mismos primeros de la lista. Lo que tengas en cartera
+    se incluye siempre, en todas las ejecuciones, para que los avisos de venta
+    nunca se queden con datos antiguos."""
+    orden = sorted(todos)
+    n = len(orden)
+    if n == 0:
+        return [], 0
+    cursor = gh_leer("cursor.json") or {}
+    pos = cursor.get("pos", 0) % n
+    fin = pos + chunk
+    lote = orden[pos:fin] if fin <= n else (orden[pos:] + orden[:fin - n])
+    nueva_pos = fin % n
+    objetivo = sorted(set(lote) | (cartera & set(orden)))
+    return objetivo, nueva_pos
 
 def main():
     t0 = time.time()
     avisar_si_retraso()
     universo = cargar_universo()
-
-    tickers = list(universo.keys())
+    todos = list(universo.keys())
     cartera = set((gh_leer("cartera.json") or {}).get("tickers", []))
-    print(f"Universo: {len(tickers)} activos. Cartera: {len(cartera)}")
+    tickers, nueva_pos = siguiente_lote(todos, cartera)
+    print(f"Universo: {len(todos)} activos. Lote de esta ejecución: {len(tickers)}. Cartera: {len(cartera)}")
     datos = descargar(tickers, 20 * 60)
     print(f"Con datos: {len(datos)} de {len(tickers)} ({time.time() - t0:.0f}s)")
     ahora_utc = pd.Timestamp.now("UTC").tz_localize(None)
